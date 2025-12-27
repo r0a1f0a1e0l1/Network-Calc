@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+    <link rel="apple-touch-icon" href="favicon.png">
+    <link rel="manifest" href="manifest.json">
+    <title>Calculadora IP Pro</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: var(--bg); color: var(--text-main); margin: 0; padding-bottom: 40px; }
+        
+        .app-header { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; padding: 30px 20px 50px; border-bottom-left-radius: 30px; border-bottom-right-radius: 30px; text-align: center; }
+        .container { padding: 0 12px; margin-top: -35px; max-width: 600px; margin-left: auto; margin-right: auto; }
+        
+        .card { background: var(--surface); border-radius: 20px; padding: 18px; box-shadow: var(--shadow); margin-bottom: 16px; border: 1px solid var(--border); }
+        .label { display: block; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; letter-spacing: 0.8px; }
+        
+        .protocol-toggle { display: flex; gap: 8px; margin-bottom: 15px; background: #f1f5f9; padding: 4px; border-radius: 12px; }
+        .protocol-btn { flex: 1; padding: 12px; border-radius: 10px; border: none; background: transparent; font-weight: 800; cursor: pointer; color: var(--text-muted); transition: 0.2s; }
+        .protocol-btn.active { background: white; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        input[type="text"], select { width: 100%; padding: 12px; font-size: 1rem; border: 2px solid var(--border); border-radius: 10px; font-family: monospace; text-align: center; background: #fdfdfd; }
+        
+        .grid-inputs { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-bottom: 15px; }
+
+        .cidr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; margin-top: 10px; max-height: 120px; overflow-y: auto; padding: 4px; border: 1px inset #f1f5f9; border-radius: 8px; background: #fff; }
+        .cidr-chip { background: #f1f5f9; padding: 8px 0; border-radius: 8px; text-align: center; font-weight: 600; cursor: pointer; font-size: 0.75rem; color: var(--text-main); }
+        .cidr-chip.active { background: var(--primary); color: white; }
+
+        .result-item { background: white; border-radius: 15px; padding: 15px; margin-bottom: 12px; border-left: 5px solid var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+        .res-ip { font-family: monospace; font-weight: 800; font-size: 1rem; color: var(--primary); display: block; margin-bottom: 8px; }
+        .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .res-detail { font-size: 0.7rem; color: var(--text-muted); background: #f8fafc; padding: 6px; border-radius: 6px; word-break: break-all; }
+        .res-detail strong { display: block; color: #475569; font-size: 0.55rem; text-transform: uppercase; margin-bottom: 2px; }
+        
+        .summary-card { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px; border-radius: 15px; margin-bottom: 15px; font-size: 0.8rem; font-weight: 700; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <header class="app-header">
+        <h1 style="margin:0; font-size: 1.5rem;">Calculadora IP</h1>
+        <p style="margin:5px 0 0; opacity: 0.8; font-size: 0.9rem;">Análise de Sub-redes IPv4 e IPv6</p>
+    </header>
+
+    <div class="container">
+        <div class="card">
+            <div class="protocol-toggle">
+                <button id="btnV4" class="protocol-btn active" onclick="setMode('v4')">IPv4</button>
+                <button id="btnV6" class="protocol-btn" onclick="setMode('v6')">IPv6</button>
+            </div>
+
+            <div id="v4Controls">
+                <div class="grid-inputs">
+                    <div>
+                        <label class="label">Classe</label>
+                        <select id="classSelect" onchange="applyClassPreset()">
+                            <option value="A">Classe A</option>
+                            <option value="B">Classe B</option>
+                            <option value="C" selected>Classe C</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="label">Endereço IP</label>
+                        <input type="text" id="ipInput" value="192.168.1.0" oninput="calculate()">
+                    </div>
+                </div>
+            </div>
+
+            <div id="v6Controls" style="display:none;">
+                <label class="label">Endereço IPv6</label>
+                <input type="text" id="ipv6Input" value="2001:db8::" oninput="calculate()">
+            </div>
+            
+            <label class="label" style="margin-top:15px">Máscara Sub-rede (CIDR)</label>
+            <div class="cidr-grid" id="cidrGrid"></div>
+        </div>
+
+        <div id="resultsArea">
+            <div id="summary" class="summary-card"></div>
+            <div id="resultsList"></div>
+        </div>
+    </div>
+
+<script>
+    let mode = 'v4';
+    let selectedCidr = 24;
+
+    const presets = {
+        'A': { ip: '10.0.0.0', cidr: 8 },
+        'B': { ip: '172.16.0.0', cidr: 16 },
+        'C': { ip: '192.168.1.0', cidr: 24 }
+    };
+
+    // Função para alternar entre v4 e v6 com segurança
+    function setMode(m) {
+        mode = m;
+        
+        // UI de botões
+        document.getElementById('btnV4').classList.toggle('active', m === 'v4');
+        document.getElementById('btnV6').classList.toggle('active', m === 'v6');
+        
+        // Painéis de controle
+        const v4Ctrl = document.getElementById('v4Controls');
+        const v6Ctrl = document.getElementById('v6Controls');
+        
+        if (m === 'v4') {
+            v4Ctrl.style.display = 'block';
+            v6Ctrl.style.display = 'none';
+            selectedCidr = 24; 
+            applyClassPreset();
+        } else {
+            v4Ctrl.style.display = 'none';
+            v6Ctrl.style.display = 'block';
+            selectedCidr = 64;
+            renderCidr();
+            calculate();
+        }
+    }
+
+    function applyClassPreset() {
+        const cls = document.getElementById('classSelect').value;
+        document.getElementById('ipInput').value = presets[cls].ip;
+        selectedCidr = presets[cls].cidr;
+        renderCidr();
+        calculate();
+    }
+
+    function renderCidr() {
+        const grid = document.getElementById('cidrGrid');
+        grid.innerHTML = '';
+        const max = (mode === 'v4') ? 32 : 128;
+        
+        for (let i = 1; i <= max; i++) {
+            const chip = document.createElement('div');
+            chip.className = 'cidr-chip' + (i === selectedCidr ? ' active' : '');
+            chip.textContent = '/' + i;
+            chip.onclick = () => { 
+                selectedCidr = i; 
+                renderCidr(); 
+                calculate(); 
+            };
+            grid.appendChild(chip);
+        }
+    }
+
+    // Lógica IPv4
+    const v4ToLong = ip => ip.split('.').reduce((acc, oct) => (acc << 8) + parseInt(oct, 10), 0) >>> 0;
+    const longToV4 = l => [(l>>>24)&255, (l>>>16)&255, (l>>>8)&255, l&255].join('.');
+    
+    // Lógica IPv6
+    function expandV6(ip) {
+        if (!ip.includes('::')) return ip;
+        let [l, r] = ip.split('::');
+        let lp = l ? l.split(':') : [], rp = r ? r.split(':') : [];
+        let mid = new Array(8 - (lp.length + rp.length)).fill('0');
+        return [...lp, ...mid, ...rp].map(p => p.padStart(4, '0')).join(':');
+    }
+
+    const v6ToBI = ip => BigInt("0x" + expandV6(ip).replace(/:/g, ''));
+    const biToV6 = bi => bi.toString(16).padStart(32, '0').match(/.{4}/g).join(':').replace(/\b0{1,3}/g, '');
+
+    function calculate() {
+        const list = document.getElementById('resultsList');
+        const summary = document.getElementById('summary');
+        list.innerHTML = '';
+
+        if (mode === 'v4') {
+            const ipVal = document.getElementById('ipInput').value;
+            if(!/^(?:\d{1,3}\.){3}\d{1,3}$/.test(ipVal)) return;
+            
+            let ipLong = v4ToLong(ipVal);
+            let firstOct = parseInt(ipVal.split('.')[0]);
+            let currentBase = firstOct < 128 ? 8 : (firstOct < 192 ? 16 : 24);
+            
+            let calcBase = Math.min(currentBase, selectedCidr);
+            let hostsPerSub = Math.pow(2, 32 - selectedCidr);
+            let numSubnets = Math.pow(2, Math.max(0, selectedCidr - calcBase));
+            
+            summary.innerHTML = `Base /${calcBase} em ${numSubnets.toLocaleString()} sub-redes /${selectedCidr}`;
+
+            let displayLimit = Math.min(numSubnets, 50); // Limite de visualização para não travar o celular
+            for(let i=0; i < displayLimit; i++) {
+                let curNet = (v4ToLong(ipVal) & (0xFFFFFFFF << (32 - selectedCidr))) + (i * hostsPerSub) >>> 0;
+                let curBroad = (curNet + hostsPerSub - 1) >>> 0;
+                
+                list.innerHTML += `
+                    <div class="result-item">
+                        <span class="res-ip">Rede #${i+1}: ${longToV4(curNet)} /${selectedCidr}</span>
+                        <div class="res-grid">
+                            <div class="res-detail"><strong>ID Rede</strong>${longToV4(curNet)}</div>
+                            <div class="res-detail"><strong>Broadcast</strong>${longToV4(curBroad)}</div>
+                            <div class="res-detail"><strong>Primeiro Útil</strong>${longToV4(curNet+1)}</div>
+                            <div class="res-detail"><strong>Último Útil</strong>${longToV4(curBroad-1)}</div>
+                        </div>
+                    </div>`;
+            }
+        } else {
+            try {
+                let startBI = v6ToBI(document.getElementById('ipv6Input').value);
+                let stepBI = BigInt(2) ** BigInt(128 - selectedCidr);
+                summary.innerHTML = `Sub-redes /${selectedCidr} (Primeiras 20)`;
+
+                for(let i=0; i < 20; i++) {
+                    let curNet = startBI + (BigInt(i) * stepBI);
+                    let curEnd = curNet + stepBI - BigInt(1);
+                    list.innerHTML += `
+                        <div class="result-item">
+                            <span class="res-ip">Sub-rede #${i+1}</span>
+                            <div class="res-grid">
+                                <div class="res-detail"><strong>Início</strong>${biToV6(curNet)}</div>
+                                <div class="res-detail"><strong>Fim</strong>${biToV6(curEnd)}</div>
+                                <div class="res-detail"><strong>Prefixo</strong>/${selectedCidr}</div>
+                                <div class="res-detail"><strong>Hosts</strong>2^${128-selectedCidr}</div>
+                            </div>
+                        </div>`;
+                }
+            } catch(e) { console.error(e); }
+        }
+    }
+
+    // Inicialização segura
+    window.onload = () => {
+        renderCidr();
+        calculate();
+    };
+</script>
+</body>
+</html>
